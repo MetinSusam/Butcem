@@ -4,7 +4,14 @@ import { useDb } from '../../data/DbContext';
 import { AccountRepository } from '../../data/repositories/accounts';
 import { TransactionRepository } from '../../data/repositories/transactions';
 import { CategoryRepository } from '../../data/repositories/categories';
-import { buildDashboard, type DashboardSummary } from '../../domain';
+import {
+  buildDashboard,
+  expenseSlices,
+  monthlyTrend,
+  type CategorySlice,
+  type DashboardSummary,
+  type MonthPoint,
+} from '../../domain';
 import type { TransactionType } from '../../domain';
 import { currentYearMonth } from '../../utils/date';
 
@@ -21,6 +28,8 @@ export interface RecentItem {
 export interface DashboardData {
   summary: DashboardSummary;
   recent: RecentItem[];
+  slices: CategorySlice[];
+  trend: MonthPoint[];
 }
 
 /** Ana sayfa verilerini veritabanından yükler. Ekran her odaklandığında yeniden yükler. */
@@ -39,12 +48,9 @@ export function useDashboard() {
 
       const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
       const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
+      const thisMonth = currentYearMonth(new Date());
 
-      const summary = buildDashboard(
-        accounts.map((a) => a.balance),
-        transactions,
-        currentYearMonth(new Date()),
-      );
+      const summary = buildDashboard(accounts.map((a) => a.balance), transactions, thisMonth);
 
       const recent: RecentItem[] = [...transactions]
         .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
@@ -59,7 +65,10 @@ export function useDashboard() {
           accountName: accountNames.get(t.accountId) ?? '',
         }));
 
-      setData({ summary, recent });
+      const slices = expenseSlices(summary.expenseByCategory, (key) => categoryNames.get(key) ?? 'Diğer');
+      const trend = monthlyTrend(transactions, thisMonth, 6);
+
+      setData({ summary, recent, slices, trend });
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Veriler yüklenemedi.');

@@ -1,5 +1,6 @@
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useDashboard, type RecentItem } from '../../src/features/dashboard/useDashboard';
+import { ChartsSection } from '../../src/features/dashboard/ChartsSection';
 import { formatTL } from '../../src/utils/money';
 import { formatDateTR } from '../../src/utils/date';
 import { theme } from '../../src/ui/theme';
@@ -40,6 +41,8 @@ export default function HomeScreen() {
         <StatCard label="Bütçe kullanımı" value="FAZ 3" color={theme.muted} hint="Bütçeler eklenince" />
       </View>
 
+      {data ? <ChartsSection slices={data.slices} trend={data.trend} /> : null}
+
       <Text style={styles.section}>Son işlemler</Text>
       {data && data.recent.length === 0 ? (
         <Text style={styles.muted}>Henüz işlem yok. İşlemler sekmesinden ekleyebilirsiniz.</Text>
@@ -70,7 +73,7 @@ function TransactionRow({ item }: { item: RecentItem }) {
 
   return (
     <View style={styles.txRow}>
-      <View style={{ flex: 1 }}>
+      <View style={styles.flex}>
         <Text style={styles.txTitle}>{title}</Text>
         <Text style={styles.hint}>
           {formatDateTR(item.date)} · {item.accountName}
@@ -87,6 +90,7 @@ function TransactionRow({ item }: { item: RecentItem }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.bg },
   content: { padding: 16, paddingBottom: 32 },
+  flex: { flex: 1 },
   hero: { backgroundColor: theme.card, borderRadius: 16, padding: 20, marginBottom: 12, borderWidth: 1, borderColor: theme.border },
   heroValue: { color: theme.text, fontSize: 32, fontWeight: '800', marginTop: 4 },
   row: { flexDirection: 'row', gap: 12, marginBottom: 12 },
