@@ -1,0 +1,78 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useDb } from '../../data/DbContext';
+import { AccountRepository } from '../../data/repositories/accounts';
+import { TransactionRepository } from '../../data/repositories/transactions';
+import { CategoryRepository } from '../../data/repositories/categories';
+import { buildDashboard, type DashboardSummary } from '../../domain';
+import type { TransactionType } from '../../domain';
+import { currentYearMonth } from '../../utils/date';
+
+export interface RecentItem {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  date: string;
+  description?: string;
+  categoryName?: string;
+  accountName: string;
+}
+
+export interface DashboardData {
+  summary: DashboardSummary;
+  recent: RecentItem[];
+}
+
+/** Ana sayfa verilerini veritabanından yükler. Ekran her odaklandığında yeniden yükler. */
+export function useDashboard() {
+  const db = useDb();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const accounts = await new AccountRepository(db).listWithBalances();
+      const transactions = await new TransactionRepository(db).list();
+      const categories = await new CategoryRepository(db).list();
+
+      const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+      const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
+
+      const summary = buildDashboard(
+        accounts.map((a) => a.balance),
+        transactions,
+        currentYearMonth(new Date()),
+      );
+
+      const recent: RecentItem[] = [...transactions]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+        .slice(0, 10)
+        .map((t) => ({
+          id: t.id,
+          type: t.type,
+          amount: t.amount,
+          date: t.date,
+          description: t.description,
+          categoryName: t.categoryId ? categoryNames.get(t.categoryId) : undefined,
+          accountName: accountNames.get(t.accountId) ?? '',
+        }));
+
+      setData({ summary, recent });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Veriler yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
+  }, [db]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  return { data, error, loading, reload: load };
+}
