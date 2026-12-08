@@ -55,12 +55,13 @@ describe('buildMonthReport', () => {
     expect(report.categories.reduce((s, c) => s + c.amount, 0)).toBe(report.current.expense);
   });
 
-  it('işlem sayısını seçilen ay için sayar', () => {
-    expect(report.transactionCount).toBe(3);
+  it('işlem sayısını seçilen ay için sayar (transferler dahil)', () => {
+    expect(report.transactionCount).toBe(4);
   });
 
   it('önceki ay verisi yoksa değişim null olur', () => {
-    const r = buildMonthReport(txs, '2027-01', nameOf);
+    // 2026-05 hiç kayıt içermiyor, bu yüzden 2026-06 için karşılaştırma yapılamaz.
+    const r = buildMonthReport(txs, '2026-06', nameOf);
     expect(r.incomeChange).toBeNull();
     expect(r.expenseChange).toBeNull();
     expect(r.current.income).toBe(0);
