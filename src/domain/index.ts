@@ -4,3 +4,6 @@ export * from './budget';
 export * from './dashboard';
 export * from './charts';
 export * from './reports';
+export * from './cards';
+export * from './debts';
+export * from './installments';

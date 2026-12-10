@@ -9,6 +9,7 @@ import {
   type Recurrence,
   type TransactionRecord,
 } from '../../src/data/repositories/transactions';
+import { InstallmentRepository } from '../../src/data/repositories/installments';
 import type { TransactionType } from '../../src/domain';
 import {
   draftFromRecord,
@@ -50,6 +51,7 @@ export default function TransactionsScreen() {
   const [draft, setDraft] = useState<TransactionDraft | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [installments, setInstallments] = useState('1');
 
   const load = useCallback(async () => {
     try {
@@ -84,16 +86,19 @@ export default function TransactionsScreen() {
     }
     setMessage(null);
     setEditingId(null);
+    setInstallments('1');
     setDraft(emptyDraft(accounts[0].id, toIsoDate(new Date())));
   }
 
   function startEdit(t: TransactionRecord) {
     setMessage(null);
     setEditingId(t.id);
+    setInstallments('1');
     setDraft(draftFromRecord(t));
   }
 
   function cancel() {
+    setInstallments('1');
     setDraft(null);
     setEditingId(null);
     setMessage(null);
@@ -113,8 +118,22 @@ export default function TransactionsScreen() {
     try {
       const input = draftToInput(draft);
       const repo = new TransactionRepository(db);
-      if (editingId) await repo.update(editingId, input);
-      else await repo.create(input);
+      const count = Number(installments || '1');
+      if (editingId) {
+        await repo.update(editingId, input);
+      } else if (draft.type === 'expense' && count > 1) {
+        await new InstallmentRepository(db).createPlan({
+          title: input.description ?? 'Taksitli gider',
+          total: input.amount,
+          count,
+          firstDate: input.date,
+          accountId: input.accountId,
+          categoryId: input.categoryId ?? '',
+          note: input.note,
+        });
+      } else {
+        await repo.create(input);
+      }
       cancel();
       await load();
     } catch (e) {
@@ -236,6 +255,20 @@ export default function TransactionsScreen() {
             <Chip key={r.value} label={r.label} selected={draft.recurrence === r.value} onPress={() => update({ recurrence: r.value })} />
           ))}
         </View>
+
+        {draft.type === 'expense' && !editingId ? (
+          <>
+            <Label>Taksit sayısı (tek seferlik için 1)</Label>
+            <TextInput
+              style={styles.input}
+              value={installments}
+              onChangeText={setInstallments}
+              keyboardType="number-pad"
+              placeholder="1"
+              placeholderTextColor={theme.muted}
+            />
+          </>
+        ) : null}
 
         {message ? <Text style={styles.error}>{message}</Text> : null}
 

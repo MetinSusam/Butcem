@@ -23,3 +23,25 @@ export interface Transaction {
   categoryId?: string;
   description?: string;
 }
+
+/** payable: Başkasından alınan borç (ödenir). receivable: Başkasına verilen borç (tahsil edilir). */
+export type DebtDirection = 'payable' | 'receivable';
+
+export interface Debt {
+  id: string;
+  direction: DebtDirection;
+  person: string;
+  principal: Kurus;
+  dueDate?: string;
+  note?: string;
+}
+
+export interface DebtPayment {
+  id: string;
+  debtId: string;
+  direction: DebtDirection;
+  /** Ödemenin yapıldığı (payable) ya da tahsilatın girdiği (receivable) hesap. */
+  accountId: string;
+  amount: Kurus;
+  date: string;
+}

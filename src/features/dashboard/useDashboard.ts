@@ -4,8 +4,10 @@ import { useDb } from '../../data/DbContext';
 import { AccountRepository } from '../../data/repositories/accounts';
 import { TransactionRepository } from '../../data/repositories/transactions';
 import { CategoryRepository } from '../../data/repositories/categories';
+import { DebtRepository } from '../../data/repositories/debts';
 import {
   buildDashboard,
+  debtTotals,
   expenseSlices,
   monthlyTrend,
   type CategorySlice,
@@ -45,12 +47,14 @@ export function useDashboard() {
       const accounts = await new AccountRepository(db).listWithBalances();
       const transactions = await new TransactionRepository(db).list();
       const categories = await new CategoryRepository(db).list();
+      const debtRepo = new DebtRepository(db);
+      const totals = debtTotals(await debtRepo.list(), await debtRepo.listPayments());
 
       const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
       const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
       const thisMonth = currentYearMonth(new Date());
 
-      const summary = buildDashboard(accounts.map((a) => a.balance), transactions, thisMonth);
+      const summary = buildDashboard(accounts.map((a) => a.balance), transactions, thisMonth, totals);
 
       const recent: RecentItem[] = [...transactions]
         .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))

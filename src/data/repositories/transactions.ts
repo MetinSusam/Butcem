@@ -113,6 +113,7 @@ export class TransactionRepository {
   }
 
   async update(id: string, patch: Partial<NewTransaction>): Promise<TransactionRecord> {
+    await this.assertNotInstallment(id);
     const current = await this.get(id);
     const next: TransactionRecord = { ...current, ...patch, id };
     await this.assertConsistent(next);
@@ -125,7 +126,20 @@ export class TransactionRepository {
   }
 
   async delete(id: string): Promise<void> {
+    await this.assertNotInstallment(id);
     await this.db.run('DELETE FROM transactions WHERE id = ?', [id]);
+  }
+
+  private async assertNotInstallment(id: string): Promise<void> {
+    const rows = await this.db.all<{ g: string | null }>(
+      'SELECT installment_group AS g FROM transactions WHERE id = ?',
+      [id],
+    );
+    if (rows.length > 0 && rows[0].g) {
+      throw new ValidationError(
+        'Taksitli işlem tek tek değiştirilemez veya silinemez. Taksit planını Hesaplar > Taksitler bölümünden silin.',
+      );
+    }
   }
 
   private async assertConsistent(t: TransactionRecord): Promise<void> {

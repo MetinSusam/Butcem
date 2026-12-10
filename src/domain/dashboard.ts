@@ -3,9 +3,9 @@ import { expenseByCategory, monthlySummary } from './transactions';
 import type { Transaction } from './types';
 
 export interface DashboardSummary {
-  /** Pozitif bakiyeli hesapların toplamı. */
+  /** Pozitif bakiyeli hesapların ve verilen alacakların toplamı. */
   totalAssets: Kurus;
-  /** Negatif bakiyeli hesapların (örn. kredi kartı borcu) mutlak toplamı. */
+  /** Negatif bakiyeli hesapların ve alınan borçların toplamı. */
   totalDebts: Kurus;
   netWorth: Kurus;
   monthlyIncome: Kurus;
@@ -16,11 +16,15 @@ export interface DashboardSummary {
   expenseByCategory: Record<string, Kurus>;
 }
 
-/** Ana sayfa özetini hesaplar. Girdiler hesap bakiyeleri ve işlemlerdir. */
+/**
+ * Ana sayfa özetini hesaplar.
+ * debts: kalan alacak (receivable) ve kalan borç (payable) toplamları.
+ */
 export function buildDashboard(
   accountBalances: Kurus[],
   transactions: Transaction[],
   yearMonth: string,
+  debts: { payable: Kurus; receivable: Kurus } = { payable: 0, receivable: 0 },
 ): DashboardSummary {
   let totalAssets = 0;
   let totalDebts = 0;
@@ -28,6 +32,8 @@ export function buildDashboard(
     if (balance > 0) totalAssets += balance;
     else if (balance < 0) totalDebts += -balance;
   }
+  totalAssets += debts.receivable;
+  totalDebts += debts.payable;
 
   const { income, expense, savings } = monthlySummary(transactions, yearMonth);
 

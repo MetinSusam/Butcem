@@ -3,6 +3,7 @@ import { accountBalance, ValidationError, type Account } from '../../domain';
 import type { Kurus } from '../../utils/money';
 import { newId } from '../../utils/id';
 import { loadTransactions } from './transactions';
+import { loadDebtPayments } from './debts';
 
 export const ACCOUNT_TYPES = ['cash', 'bank', 'savings', 'fx', 'investment', 'credit_card'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
@@ -49,11 +50,12 @@ export class AccountRepository {
     return toAccount(rows[0]);
   }
 
-  /** Her hesabın bakiyesini işlem kayıtlarından hesaplar (tek kaynak: domain). */
+  /** Her hesabın bakiyesini işlemler ve borç hareketlerinden hesaplar (tek kaynak: domain). */
   async listWithBalances(): Promise<Array<AccountRecord & { balance: Kurus }>> {
     const accounts = await this.list();
     const transactions = await loadTransactions(this.db);
-    return accounts.map((a) => ({ ...a, balance: accountBalance(a, transactions) }));
+    const payments = await loadDebtPayments(this.db);
+    return accounts.map((a) => ({ ...a, balance: accountBalance(a, transactions, payments) }));
   }
 
   async create(input: NewAccount): Promise<AccountRecord> {
@@ -75,6 +77,17 @@ export class AccountRepository {
       openingBalance: patch.openingBalance ?? current.openingBalance,
     };
     assertAccount(next);
+
+    if (current.type === 'credit_card' && next.type !== 'credit_card') {
+      const cards = await this.db.all<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM credit_cards WHERE account_id = ?',
+        [id],
+      );
+      if (cards[0].n > 0) {
+        throw new ValidationError('Kart bilgisi kayıtlı bir hesabın türü değiştirilemez. Hesabı silip yeniden oluşturun.');
+      }
+    }
+
     await this.db.run(
       'UPDATE accounts SET name = ?, type = ?, opening_balance = ? WHERE id = ?',
       [next.name, next.type, next.openingBalance, id],
@@ -82,15 +95,24 @@ export class AccountRepository {
     return next;
   }
 
-  /** Hareketi olan hesap silinmez; önce hareketler silinmeli veya taşınmalı. */
+  /** Hareketi veya borç ödemesi olan hesap silinmez. Kart bilgisi hesapla birlikte silinir. */
   async delete(id: string): Promise<void> {
-    const rows = await this.db.all<{ n: number }>(
+    await this.get(id);
+    const txRows = await this.db.all<{ n: number }>(
       'SELECT COUNT(*) AS n FROM transactions WHERE account_id = ? OR to_account_id = ?',
       [id, id],
     );
-    if (rows[0].n > 0) {
+    if (txRows[0].n > 0) {
       throw new ValidationError('Hareketi olan hesap silinemez. Önce bu hesabın işlemlerini silin.');
     }
+    const payRows = await this.db.all<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM debt_payments WHERE account_id = ?',
+      [id],
+    );
+    if (payRows[0].n > 0) {
+      throw new ValidationError('Borç ödemesi veya tahsilatı olan hesap silinemez.');
+    }
+    await this.db.run('DELETE FROM credit_cards WHERE account_id = ?', [id]);
     await this.db.run('DELETE FROM accounts WHERE id = ?', [id]);
   }
 }

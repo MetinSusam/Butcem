@@ -1,4 +1,4 @@
-import type { Account, Transaction } from './types';
+import type { Account, DebtPayment, Transaction } from './types';
 import type { Kurus } from '../utils/money';
 
 export class ValidationError extends Error {}
@@ -26,8 +26,15 @@ export function validateTransaction(t: Transaction): void {
   }
 }
 
-/** Bir hesabın bakiyesi: açılış + gelirler - giderler ± transferler. */
-export function accountBalance(account: Account, transactions: Transaction[]): Kurus {
+/**
+ * Bir hesabın bakiyesi: açılış + gelirler - giderler ± transferler ± borç hareketleri.
+ * Borç ödemesi (payable) bakiyeyi düşürür; tahsilat (receivable) artırır. Gider sayılmazlar.
+ */
+export function accountBalance(
+  account: Account,
+  transactions: Transaction[],
+  debtPayments: DebtPayment[] = [],
+): Kurus {
   let balance = account.openingBalance;
   for (const t of transactions) {
     if (t.type === 'income' && t.accountId === account.id) {
@@ -39,12 +46,20 @@ export function accountBalance(account: Account, transactions: Transaction[]): K
       if (t.toAccountId === account.id) balance += t.amount;
     }
   }
+  for (const p of debtPayments) {
+    if (p.accountId !== account.id) continue;
+    balance += p.direction === 'receivable' ? p.amount : -p.amount;
+  }
   return balance;
 }
 
 /** Tüm hesapların toplamı. Kredi kartı borcu negatif bakiye olarak yer alır. */
-export function netWorth(accounts: Account[], transactions: Transaction[]): Kurus {
-  return accounts.reduce((sum, a) => sum + accountBalance(a, transactions), 0);
+export function netWorth(
+  accounts: Account[],
+  transactions: Transaction[],
+  debtPayments: DebtPayment[] = [],
+): Kurus {
+  return accounts.reduce((sum, a) => sum + accountBalance(a, transactions, debtPayments), 0);
 }
 
 /** "YYYY-MM" ayı için gelir, gider ve tasarruf. Transferler hesaba katılmaz. */
