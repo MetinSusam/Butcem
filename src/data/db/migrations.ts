@@ -89,4 +89,16 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX idx_transactions_installment ON transactions(installment_group);
     `,
   },
+  {
+    version: 4,
+    up: `
+      CREATE TABLE budgets (
+        id TEXT PRIMARY KEY,
+        year_month TEXT NOT NULL CHECK (year_month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+        category_id TEXT NOT NULL REFERENCES categories(id),
+        amount_limit INTEGER NOT NULL CHECK (amount_limit > 0),
+        UNIQUE (year_month, category_id)
+      );
+    `,
+  },
 ];

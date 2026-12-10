@@ -5,10 +5,13 @@ import { AccountRepository } from '../../data/repositories/accounts';
 import { TransactionRepository } from '../../data/repositories/transactions';
 import { CategoryRepository } from '../../data/repositories/categories';
 import { DebtRepository } from '../../data/repositories/debts';
+import { BudgetRepository } from '../../data/repositories/budgets';
 import {
   buildDashboard,
+  budgetOverview,
   debtTotals,
   expenseSlices,
+  type BudgetOverview,
   monthlyTrend,
   type CategorySlice,
   type DashboardSummary,
@@ -32,6 +35,7 @@ export interface DashboardData {
   recent: RecentItem[];
   slices: CategorySlice[];
   trend: MonthPoint[];
+  budget: BudgetOverview;
 }
 
 /** Ana sayfa verilerini veritabanından yükler. Ekran her odaklandığında yeniden yükler. */
@@ -72,7 +76,10 @@ export function useDashboard() {
       const slices = expenseSlices(summary.expenseByCategory, (key) => categoryNames.get(key) ?? 'Diğer');
       const trend = monthlyTrend(transactions, thisMonth, 6);
 
-      setData({ summary, recent, slices, trend });
+      const budgetLines = await new BudgetRepository(db).listForMonth(thisMonth);
+      const budget = budgetOverview(budgetLines, summary.expenseByCategory);
+
+      setData({ summary, recent, slices, trend, budget });
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Veriler yüklenemedi.');

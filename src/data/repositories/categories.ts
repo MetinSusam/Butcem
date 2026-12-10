@@ -41,6 +41,7 @@ export class CategoryRepository {
       [id],
     );
     if (rows[0].n > 0) throw new ValidationError('Bu kategori işlemlerde kullanıldığı için silinemez.');
+    await this.db.run('DELETE FROM budgets WHERE category_id = ?', [id]);
     await this.db.run('DELETE FROM categories WHERE id = ?', [id]);
   }
 }

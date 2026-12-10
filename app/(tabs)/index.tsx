@@ -38,7 +38,16 @@ export default function HomeScreen() {
           color={theme.accent}
           hint={`%${Math.round(data?.summary.savingsRate ?? 0)} oran`}
         />
-        <StatCard label="Bütçe kullanımı" value="FAZ 3" color={theme.muted} hint="Bütçeler eklenince" />
+        <StatCard
+          label="Bütçe kullanımı"
+          value={data && data.budget.limit > 0 ? `%${Math.round(data.budget.percent)}` : '-'}
+          color={theme.accent}
+          hint={
+            data && data.budget.limit > 0
+              ? `${formatTL(data.budget.spent)} / ${formatTL(data.budget.limit)}`
+              : 'Bütçe tanımlı değil'
+          }
+        />
       </View>
 
       {data ? <ChartsSection slices={data.slices} trend={data.trend} /> : null}
